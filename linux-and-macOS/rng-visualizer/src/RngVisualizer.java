@@ -43,6 +43,7 @@ public final class RngVisualizer {
     private final JButton start = new JButton("Start");
     private final JButton stop = new JButton("Stop");
     private final JLabel status = new JLabel("Choose a source and press Start.");
+    private final JLabel deviceInfo = new JLabel();
     private final Views.View[] views = {new Views.Bitmap(), new Views.Histogram(),
             new Views.Scatter(), new Views.Readout()};
     private final Kaleidoscope kaleidoscope = new Kaleidoscope();
@@ -124,6 +125,7 @@ public final class RngVisualizer {
         first.add(megabytes);
         first.add(start);
         first.add(stop);
+        first.add(deviceInfo);
 
         JPanel second = new JPanel(new FlowLayout(FlowLayout.LEFT));
         JLabel alrngLabel = new JLabel("alrng");
@@ -153,6 +155,7 @@ public final class RngVisualizer {
                 c.setVisible(selected == 3 || selected == 4);
             }
             nothing.setVisible(selected == 2 || selected == 5);
+            deviceInfo.setVisible(selected == 0);
             probabilityLabel.setText(selected == 4 ? "P(bit repeats previous)" : "P(bit = 1)");
             second.revalidate();
             second.repaint();
@@ -218,7 +221,53 @@ public final class RngVisualizer {
             }
         });
         stop.setEnabled(false);
+        device.addChangeListener(e -> {
+            forgetDevice();
+            showDevice();
+        });
+        source.addActionListener(e -> showDevice());
+        alrngPath.addActionListener(e -> showDevice());
+        alrngPath.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                forgetDevice();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                forgetDevice();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                forgetDevice();
+            }
+        });
         new Timer(150, e -> refresh()).start();
+    }
+
+    private void forgetDevice() {
+        if (reader == null) {
+            deviceInfo.setText("");
+        }
+    }
+
+    private void showDevice() {
+        if (reader != null || source.getSelectedIndex() != 0) {
+            return;
+        }
+        File executable = new File(alrngPath.getText());
+        int number = (Integer) device.getValue();
+        Thread query = new Thread(() -> {
+            String found = ByteSource.describe(executable, number, () -> reader == null);
+            SwingUtilities.invokeLater(() -> {
+                if (reader == null && number == (Integer) device.getValue()) {
+                    deviceInfo.setText(found == null ? "" : found);
+                }
+            });
+        }, "device-info");
+        query.setDaemon(true);
+        query.start();
     }
 
     private static File defaultAlrng() {
@@ -243,8 +292,9 @@ public final class RngVisualizer {
             switch (source.getSelectedIndex()) {
                 case 0:
                     String flag = ((String) mode.getSelectedItem()).substring(0, 2);
-                    bytes = ByteSource.alrng(new File(alrngPath.getText()), flag,
-                            (Integer) device.getValue(), limit);
+                    bytes = ByteSource.describedAlrng(new File(alrngPath.getText()), flag,
+                            (Integer) device.getValue(), limit,
+                            text -> SwingUtilities.invokeLater(() -> deviceInfo.setText(text)));
                     break;
                 case 1:
                     bytes = ByteSource.file(new File(filePath.getText()));
@@ -262,6 +312,7 @@ public final class RngVisualizer {
                     bytes = ByteSource.randu();
                     break;
             }
+            deviceInfo.setText("");
             maze.reset();
             powerball.reset();
             city.reset();
@@ -306,6 +357,9 @@ public final class RngVisualizer {
             status.setText(outcome.replace('\n', ' '));
             stop.setEnabled(false);
             reader = null;
+            if (deviceInfo.getText().isEmpty()) {
+                showDevice();
+            }
             if (snapshotFile != null) {
                 Timer wait = new Timer(500, null);
                 wait.addActionListener(e -> {
@@ -493,6 +547,8 @@ public final class RngVisualizer {
             app.frame.setVisible(true);
             if (autoStart) {
                 app.start();
+            } else {
+                app.showDevice();
             }
         });
     }

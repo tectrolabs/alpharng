@@ -16,6 +16,8 @@ Reading from a device needs the `alrng` utility, built with `make` in `../alrng`
 
 ## Sources
 
+With the device source, the model, version and serial number reported by `alrng -l` are shown next to the **Stop** button.
+
 | Source | What it is for |
 | --- | --- |
 | AlphaRNG device | Entropy (`-e`), SHA-256/SHA-512 extraction (`-x`, `-X`) or raw noise source bytes (`-r`, `-1`, `-2`). Raw bytes are not whitened and may show bias. |
