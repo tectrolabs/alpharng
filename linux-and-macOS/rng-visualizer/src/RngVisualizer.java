@@ -218,6 +218,8 @@ public final class RngVisualizer {
             if (reader != null) {
                 reader.cancel();
                 maze.pause();
+            } else {
+                sp80022.stopTests();
             }
         });
         stop.setEnabled(false);
@@ -334,6 +336,7 @@ public final class RngVisualizer {
     }
 
     private void refresh() {
+        stop.setEnabled(reader != null || !sp80022.idle());
         Reader current = reader;
         if (current == null) {
             return;
@@ -355,7 +358,6 @@ public final class RngVisualizer {
         kaleidoscope.offer(snapshot, outcome != null);
         if (outcome != null) {
             status.setText(outcome.replace('\n', ' '));
-            stop.setEnabled(false);
             reader = null;
             if (deviceInfo.getText().isEmpty()) {
                 showDevice();
